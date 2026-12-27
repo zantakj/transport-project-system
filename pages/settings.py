@@ -7,7 +7,7 @@ import database as db
 from common import baht, is_admin, th_month
 
 st.title("⚙️ ตั้งค่าพารามิเตอร์")
-st.caption("ตามตารางที่ 3.5 ของรายงาน")
+st.caption("ตามตารางที่ 3.5 ของรายงาน ยกเว้นค่าการปล่อย (EF) ที่ปรับเป็นดีเซล B7 ตามตารางของ อบก. ฉบับ ก.พ. 2569")
 admin = is_admin()
 
 params = db.load_param_table()
