@@ -84,6 +84,33 @@ with right:
   fig.update_layout(height=380, legend=dict(orientation="h", y=-0.15), **PLOT)
   st.plotly_chart(fig, width="stretch")
 
+
+def month_how(ym, r):
+  """ที่มาของตัวเลข 1 แถวในตารางรายเดือน (r = แถวจาก calc.monthly)"""
+  tm, om = t[t["Year_Month"] == ym], o[o["Year_Month"] == ym]
+  price = tm["Fuel_Price"].iloc[0]
+  has_price = pd.notna(price)
+  fuel_m = r["fuel_cost"] if has_price else 0
+  fuel_how = (f"{r['km']:,.2f} กม. ÷ {p['km_per_l']:g} = {r['fuel_l']:,.2f} ลิตร × {price:.2f} บาท" if has_price
+              else "ยังไม่มีราคาน้ำมันของเดือนนี้")
+  return f"""
+| ช่อง | คำนวณจาก | บาท |
+|---|---|---:|
+| รายได้ | จากเที่ยววิ่ง {tm['Revenue_THB'].sum():,.2f} + บิลที่ไม่มีเที่ยววิ่ง {om['Revenue_THB'].sum():,.2f} | {r['revenue']:,.2f} |
+| − ค่าจ้าง | {r['wage'] / p['wage_day']:,.0f} วันทำงานของคนขับ × {p['wage_day']:,.0f} บาท | {r['wage']:,.2f} |
+| − ค่า OT | {r['ot_hrs']:,.2f} ชม. ที่อนุมัติ × {p['ot_rate']:,.0f} บาท | {r['ot_cost']:,.2f} |
+| − ค่าน้ำมัน | {fuel_how} | {fuel_m:,.2f} |
+| − ค่าซ่อมบำรุง | {day_cost:,.2f} บาท/วัน × {r['maint_days']:.0f} วัน | {r['maint']:,.2f} |
+| **= กำไรสุทธิ** | รายได้ − ต้นทุนทั้ง 4 ช่อง | **{r['profit']:,.2f}** |
+
+**อัตรากำไร** = {r['profit']:,.2f} ÷ {r['revenue']:,.2f} × 100 = **{r['margin']:,.1f}%**
+
+- **วันทำงานของคนขับ** นับ 1 คน 1 วัน เป็น 1 ถึงวันนั้นจะวิ่งหลายเที่ยว
+- **ค่าซ่อมบำรุงต่อวัน** = {p['fleet_total']:.0f} คัน × ({p['dep_day']:,.2f} + {p['ins_year']:,.0f} ÷ 365) คิดทุกวันแม้รถไม่ได้วิ่ง
+- ตัวเลขในตารางปัดเป็นจำนวนเต็ม ถ้าลบเองอาจต่างกันไม่กี่บาท
+"""
+
+
 with st.expander("ดูต้นทุนและกำไรรายเดือน (ทั้งบริษัท)"):
   m = calc.monthly(t, o, p)
   mt = m[["Year_Month", "trips", "revenue", "wage", "ot_cost", "fuel_cost", "maint", "profit", "margin"]].copy()
@@ -95,3 +122,7 @@ with st.expander("ดูต้นทุนและกำไรรายเด�
                                                 "กำไรสุทธิ"]} | {"อัตรากำไร (%)": "{:.1f}"}), hide_index=True,
       width="stretch")
   st.caption(f"ค่าซ่อมบำรุงกองรถ {day_cost:,.2f} บาท/วัน")
+  h = st.columns([1, 2], vertical_alignment="bottom")
+  ym = h[0].selectbox("เลือกเดือนที่จะดูวิธีคำนวณ", list(m["Year_Month"]), index=len(m) - 1, format_func=th_month)
+  info(h[1], "month_how", f"วิธีคำนวณ {th_month(ym)} (ทั้งบริษัท)", month_how(ym, m[m["Year_Month"] == ym].iloc[0]),
+       "ⓘ ดูวิธีคำนวณของเดือนนี้")
