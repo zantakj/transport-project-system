@@ -49,8 +49,10 @@ PARAMS = {
     "ot_rate": (2, "ค่าทำงานล่วงเวลา", 80, "บาท/ชั่วโมง", COMPANY, "บริษัทกรณีศึกษา"),
     "km_per_l": (3, "อัตราการสิ้นเปลืองเชื้อเพลิง", 11, "กม./ลิตร", COMPANY,
                  "บริษัทกรณีศึกษา สอดคล้องกับกรมการขนส่งทางบก (2560) และศรัณย์ ไชยางพานิช (2566)"),
-    "ef_diesel": (4, "ค่าการปล่อยก๊าซเรือนกระจกของดีเซล", 2.7406, "kgCO₂e/ลิตร", REF,
-                  "องค์การบริหารจัดการก๊าซเรือนกระจก (2565) และ IPCC (2006)"),
+    "ef_scope1": (4, "ค่าการปล่อย Scope 1 ของดีเซล B7", 2.5504, "kgCO₂e/ลิตร", REF,
+                  "อบก. ฉบับ ก.พ. 2569 หมวด On-road แถว Diesel B7: Report in Scope 1"),
+    "ef_biogenic": (5, "ค่าการปล่อย Biogenic CO₂ ของดีเซล B7", 0.1151, "kgCO₂/ลิตร", REF,
+                    "อบก. ฉบับ ก.พ. 2569 หมวด On-road แถว Diesel B7: Report in Biogenic CO₂ emissions"),
 }
 FUEL_URL = "https://xn--42c6baaa9bl0b2fcebb3cztja2d.com/oil-prices-ptt"  # ราคาน้ำมันวันนี้.com หน้าราคา ปตท.
 FUEL_SOURCE = ("ราคาขายปลีกดีเซล B7 ของ ปตท. (PTT Station) เขตกรุงเทพฯ เฉลี่ยถ่วงน้ำหนักตามจำนวนวัน"
@@ -69,6 +71,8 @@ def init_db():
     for table, rows in (("params", PARAMS), ("fleet_master", FLEET)):
       for k, v in rows.items():
         c.execute(f"INSERT OR IGNORE INTO {table} VALUES (?,?,?,?,?,?,?)", (k, *v))
+    # ค่า EF เดิม (2.7406 ค่าเดียว) ถูกแทนด้วย ef_scope1 และ ef_biogenic
+    c.execute("DELETE FROM params WHERE key='ef_diesel'")
     for ym, price in DEFAULT_FUEL.items():
       c.execute("INSERT OR IGNORE INTO fuel_prices VALUES (?,?,?)", (ym, price, FUEL_SOURCE))
     c.execute("UPDATE fuel_prices SET source=? WHERE source=?", (FUEL_SOURCE, OLD_FUEL_SOURCE))

@@ -37,28 +37,62 @@ kpi(c[1], "fuelcost", "💸 ค่าน้ำมัน", baht(k["fuel_cost"]), 
 """, "warn")
 
 st.markdown("##### ก๊าซเรือนกระจก (Carbon Footprint)")
-c = st.columns(2)
-kpi(c[0], "co2", "🌿 ปริมาณการปล่อยรวม", num(k["co2"] / 1000, 2, " ตัน CO₂e"), f"{num(k['co2_trip'], 2)} กก./เที่ยว", f"""
-**วิธี:** Fuel-Based Method ตาม IPCC (2006)
+ef1, ef2, ef = p["ef_scope1"], p["ef_biogenic"], calc.ef_total(p)
+c = st.columns(3)
+kpi(c[0], "scope1", "🏭 Scope 1 (ดีเซล B7)", num(k["scope1"] / 1000, 2, " ตัน CO₂e"), f"ลิตร × {ef1:.4f}", f"""
+**ความหมาย:** การปล่อยทางตรงจากรถของบริษัทที่เผาไหม้น้ำมันเอง นับ CO₂ จากน้ำมันฟอสซิล, CH₄ และ N₂O
 
-**สูตร:** CO₂e = ปริมาณเชื้อเพลิง × ค่าการปล่อย (EF)
-= {k['fuel_l']:,.2f} × {p['ef_diesel']} = **{k['co2']:,.2f} กก. ({k['co2'] / 1000:,.2f} ตัน)**
+**สูตร:** Scope 1 = ปริมาณเชื้อเพลิง × ค่า EF Scope 1
+= {k['fuel_l']:,.2f} × {ef1:.4f} = **{k['scope1']:,.2f} กก. ({k['scope1'] / 1000:,.2f} ตัน)**
 
-**ค่า EF 2.7406 kgCO₂e/ลิตร** จาก อบก. (ฉบับปรับปรุง เม.ย. 2565) อ้างอิง IPCC
+**ที่มาค่า EF:** ตารางของ อบก. ฉบับ ก.พ. 2569 หมวด On-road vehicles แถว "Diesel B7: Report in Scope 1"
+
+| ส่วนประกอบ | kgCO₂e/ลิตร |
+|---|---:|
+| CO₂ จากน้ำมันฟอสซิล | 2.5098 |
+| CH₄ และ N₂O (แปลงเป็น CO₂e แล้ว) | 0.0406 |
+| **รวม (คอลัมน์ Total)** | **2.5504** |
 """, "good")
-kpi(c[1], "co2km", "📏 ต่อกิโลเมตร", num(k["co2_km"], 3, " กก. CO₂e"), "ใช้เทียบประสิทธิภาพ", f"""
-**สูตร:** CO₂e ต่อกิโลเมตร = CO₂e รวม ÷ ระยะทางรวม
+kpi(c[1], "biogenic", "🌱 Biogenic CO₂", num(k["biogenic"] / 1000, 2, " ตัน CO₂"), f"ลิตร × {ef2:.4f}", f"""
+**ความหมาย:** CO₂ จากไบโอดีเซลที่ผสมอยู่ 7% ในน้ำมัน B7 ซึ่งมาจากพืช จึงรายงานแยกจาก Scope 1
+
+**สูตร:** Biogenic CO₂ = ปริมาณเชื้อเพลิง × ค่า EF Biogenic
+= {k['fuel_l']:,.2f} × {ef2:.4f} = **{k['biogenic']:,.2f} กก. ({k['biogenic'] / 1000:,.2f} ตัน)**
+
+**ที่มาค่า EF:** ตารางของ อบก. ฉบับ ก.พ. 2569 หมวด On-road vehicles
+แถว "Diesel B7: Report in Biogenic CO₂ emissions" = 0.1151 kgCO₂/ลิตร
+""", "good")
+kpi(c[2], "co2", "🌿 ปริมาณการปล่อยรวม (Scope 1 + Biogenic)", num(k["co2"] / 1000, 2, " ตัน CO₂e"),
+    f"{num(k['co2_trip'], 2)} กก./เที่ยว", f"""
+**วิธี:** Fuel-Based Method ตาม IPCC (2006) คิดแยก 2 ส่วนแล้วนำมารวมกัน
+
+| ส่วน | ลิตร × EF | กก. | ตัน |
+|---|---|---:|---:|
+| Scope 1 | {k['fuel_l']:,.2f} × {ef1:.4f} | {k['scope1']:,.2f} | {k['scope1'] / 1000:,.2f} |
+| Biogenic CO₂ | {k['fuel_l']:,.2f} × {ef2:.4f} | {k['biogenic']:,.2f} | {k['biogenic'] / 1000:,.2f} |
+| **รวม** | {k['fuel_l']:,.2f} × {ef:.4f} | **{k['co2']:,.2f}** | **{k['co2'] / 1000:,.2f}** |
+
+ต่อเที่ยว = {k['co2']:,.2f} ÷ {k['trips']:,} = **{k['co2_trip']:,.2f} กก.**
+
+**ข้อควรรู้:** ยอดรวมนี้ใช้ดูภาพรวม ถ้ารายงานเฉพาะ Scope 1 ให้ใช้ {k['scope1'] / 1000:,.2f} ตัน
+
+**ต่างจากรายงานฉบับที่ส่ง:** รายงานใช้ EF 2.7406 (อบก. ฉบับ เม.ย. 2565 ดีเซล ไม่แยก Biogenic)
+ระบบปรับเป็นค่าของน้ำมัน B7 ฉบับ ก.พ. 2569 ให้ตรงกับน้ำมันที่ใช้และช่วงเวลาของข้อมูล
+""", "good")
+c = st.columns(3)
+kpi(c[0], "co2km", "📏 ต่อกิโลเมตร", num(k["co2_km"], 3, " กก. CO₂e"), "ใช้เทียบประสิทธิภาพ", f"""
+**สูตร:** CO₂e ต่อกิโลเมตร = ปริมาณการปล่อยรวม (Scope 1 + Biogenic) ÷ ระยะทางรวม
 = {k['co2']:,.2f} ÷ {k['km']:,.2f} = **{k['co2_km']:,.3f} กก./กม.**
 
-ค่านี้เท่ากับ {p['ef_diesel']} ÷ {p['km_per_l']:g} ทุกเดือน เพราะใช้อัตราสิ้นเปลืองคงที่
+ค่านี้เท่ากับ {ef:.4f} ÷ {p['km_per_l']:g} ทุกเดือน เพราะใช้อัตราสิ้นเปลืองคงที่
 """, "good")
 
 with st.expander("ดูแนวโน้มรายเดือน และศักยภาพลดการปล่อย (ทั้งบริษัท)"):
   m = calc.monthly(t, o, p)
   x = m["Year_Month"].map(th_month)
   fig = go.Figure()
-  fig.add_bar(x=x, y=m["co2"] / 1000, name="CO₂e (ตัน)", marker_color=COLORS["good"])
+  fig.add_bar(x=x, y=m["co2"] / 1000, name="Scope 1 + Biogenic (ตัน)", marker_color=COLORS["good"])
   fig.add_bar(x=x, y=m["reduction"] / 1000, name="ศักยภาพลด (ตัน)", marker_color=COLORS["muted"])
   fig.update_layout(barmode="group", height=320, yaxis_title="ตัน CO₂e", legend=dict(orientation="h", y=1.15), **PLOT)
   st.plotly_chart(fig, width="stretch")
-  st.caption(f"ศักยภาพลดการปล่อย = ระยะเกินแผน ÷ {p['km_per_l']:g} × {p['ef_diesel']} · การประเมินเบื้องต้น ไม่ใช่คาร์บอนเครดิต (ไม่ได้ขึ้นทะเบียน T-VER)")
+  st.caption(f"ศักยภาพลดการปล่อย = ระยะเกินแผน ÷ {p['km_per_l']:g} × {ef:.4f} (Scope 1 + Biogenic) · การประเมินเบื้องต้น ไม่ใช่คาร์บอนเครดิต (ไม่ได้ขึ้นทะเบียน T-VER)")

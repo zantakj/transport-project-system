@@ -1,5 +1,6 @@
 import streamlit as st
 
+import calculations as calc
 from common import get_data, info, sidebar_filters, to_display
 
 st.title("📋 ข้อมูลเที่ยววิ่ง")
@@ -44,7 +45,7 @@ info(h[1], "trip_calc", "วิธีคำนวณค่าต่อเที�
 | ค่าซ่อมบำรุง | ค่าซ่อมบำรุงกองรถต่อวัน ÷ จำนวนเที่ยวทั้งหมดในวันนั้น |
 | ต้นทุนรวม | ค่าจ้าง + ค่า OT + ค่าน้ำมัน + ค่าซ่อมบำรุง |
 | กำไรสุทธิ | รายได้ − ต้นทุนรวม |
-| CO₂e | ระยะทาง ÷ {p['km_per_l']:g} × {p['ef_diesel']} |
+| CO₂e | ระยะทาง ÷ {p['km_per_l']:g} × {calc.ef_total(p):.4f} (Scope 1 + Biogenic) |
 
 ค่าต่อเที่ยวจึงเป็น **ค่าเฉลี่ย** ไม่ใช่ค่าที่วัดจริงในแต่ละเที่ยว
 """, "ⓘ วิธีคำนวณค่าต่อเที่ยว")

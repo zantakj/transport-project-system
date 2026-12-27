@@ -10,8 +10,11 @@ calculations.py — สูตรคำนวณตัวชี้วัดตา
   ค่าซ่อมบำรุงต่อเที่ยว  = ค่าซ่อมบำรุงของกองรถต่อวัน ÷ จำนวนเที่ยวทั้งหมดในวันนั้น        (หัวข้อ 2.4.5)
       ค่าซ่อมบำรุงของกองรถต่อวัน = จำนวนรถทั้งหมด × (ค่าเสื่อม/คัน/วัน + ค่าประกัน/คัน/ปี ÷ 365)
   กำไรสุทธิต่อเที่ยว    = รายได้ − ค่าจ้าง − ค่า OT − ค่าน้ำมัน − ค่าซ่อมบำรุง
-  CO₂e (กก.)        = ลิตร × EF 2.7406                                             (หัวข้อ 2.11.2)
-  ศักยภาพลดการปล่อย  = ผลรวม (ระยะทางจริง − ระยะทางตามแผน ที่เกินแผน) ÷ 11 × EF          (หัวข้อ 2.11.3)
+  Scope 1 (กก.)      = ลิตร × EF Scope 1 2.5504       (CO₂ ฟอสซิล + CH₄ + N₂O)        (หัวข้อ 2.11.2)
+  Biogenic (กก.)     = ลิตร × EF Biogenic 0.1151      (CO₂ จากไบโอดีเซล 7%)
+  CO₂e รวม (กก.)     = Scope 1 + Biogenic             (= ลิตร × 2.6655)
+      ค่า EF จาก อบก. ฉบับ ก.พ. 2569 (รายงานฉบับที่ส่งใช้ 2.7406 จากฉบับ เม.ย. 2565)
+  ศักยภาพลดการปล่อย  = ผลรวม (ระยะทางจริง − ระยะทางตามแผน ที่เกินแผน) ÷ 11 × EF รวม       (หัวข้อ 2.11.3)
 
 รายเดือน
   กำไรสุทธิ = รายได้รวม − ค่าจ้างรวม − ค่า OT รวม − ค่าน้ำมันรวม − ค่าซ่อมบำรุงของกองรถทั้งเดือน
@@ -30,6 +33,11 @@ COST_CATS = {"Labor_THB": "ค่าจ้างและค่าทำงา�
 def fleet_day_cost(p):
   """ค่าซ่อมบำรุงของกองรถต่อวัน (บาท)"""
   return p["fleet_total"] * (p["dep_day"] + p["ins_year"] / 365)
+
+
+def ef_total(p):
+  """ค่า EF รวม = Scope 1 + Biogenic (kgCO₂e/ลิตร)"""
+  return p["ef_scope1"] + p["ef_biogenic"]
 
 
 def days_in_month(ym):
@@ -53,10 +61,12 @@ def build(trips, p, fuel):
   t["Maint_THB"] = fleet_day_cost(p) / t["Day_Trips"]
   t["Cost_THB"] = t["Labor_THB"] + t["Fuel_Cost_THB"] + t["Maint_THB"]
   t["Profit_THB"] = t["Revenue_THB"].fillna(0) - t["Cost_THB"]
-  t["CO2_kg"] = t["Fuel_L"] * p["ef_diesel"]
+  t["Scope1_kg"] = t["Fuel_L"] * p["ef_scope1"]
+  t["Biogenic_kg"] = t["Fuel_L"] * p["ef_biogenic"]
+  t["CO2_kg"] = t["Scope1_kg"] + t["Biogenic_kg"]
   plan_ok = t["Planned_Distance_km"] > 0
   t["Excess_km"] = np.where(plan_ok, (t["Distance_km"] - t["Planned_Distance_km"]).clip(lower=0), np.nan)
-  t["Reduction_kg"] = t["Excess_km"] / p["km_per_l"] * p["ef_diesel"]
+  t["Reduction_kg"] = t["Excess_km"] / p["km_per_l"] * ef_total(p)
   return t
 
 
@@ -102,6 +112,8 @@ def summarize(t, o, p, months, whole_fleet=True):
   k["rev_trip"] = k["revenue"] / k["trips"] if k["trips"] else np.nan
   k["cost_trip"] = k["cost"] / k["trips"] if k["trips"] else np.nan
   k["cost_km"] = k["cost"] / k["km"] if k["km"] else np.nan
+  k["scope1"] = t["Scope1_kg"].sum()
+  k["biogenic"] = t["Biogenic_kg"].sum()
   k["co2"] = t["CO2_kg"].sum()
   k["co2_trip"] = k["co2"] / k["trips"] if k["trips"] else np.nan
   k["co2_km"] = k["co2"] / k["km"] if k["km"] else np.nan
